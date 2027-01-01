@@ -3,13 +3,13 @@
 // Gespeichert wird zuerst auf dem Gerät (tb-post), danach zu GitHub übertragen.
 (()=>{
  const API=window.EIGEN_API||'https://api.github.com',SP=window.EIGEN_SPEICHER;
- const LK='tb-schluessel',LC='tb-kopie',LP='tb-post',LN='tb-nur';
+ const LK='tb-schluessel',LC='tb-kopie',LP='tb-post',LN='tb-nur',LG='tb-gesehen';
  const $=i=>document.getElementById(i),warte=ms=>new Promise(r=>setTimeout(r,ms));
  const lies=(k,leer)=>{try{return JSON.parse(localStorage.getItem(k))??leer}catch{return leer}};
  const leg=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
  const fehl=code=>Object.assign(new Error(code),{code});
  // nur: Gerät mit dem Mitarbeiter-Link, nur tanken. Blendet nur aus und ist kein echter Schutz, denn der Schlüssel ist derselbe.
- let key=lies(LK,null),nur=lies(LN,false)===true,stand=lies(LC,null),eigen={},abos=[],lauf=null,nochmal=false,gesperrt=false;
+ let key=lies(LK,null),nur=lies(LN,false)===true,stand=lies(LC,null),eigen={},abos=[],lauf=null,geholt=false,nochmal=false,gesperrt=false;
  const post=()=>lies(LP,[]),FORM=['firmen','einstellungen'];
  const merk=()=>{try{leg(LC,nur?Object.fromEntries(Object.entries(stand).filter(([c])=>FORM.includes(c))):stand)}catch{}};
 
@@ -33,7 +33,7 @@
    let d;try{d=JSON.parse(await b.text())}catch{throw fehl('beschaedigt')}
    neu[c]={sha:f.sha,d}}
   for(const c in eigen)if(!neu[c]&&stand?.[c]&&eigen[c].vor===null&&Date.now()<eigen[c].bis)neu[c]=stand[c];
-  stand=neu;merk()}
+  stand=neu;geholt=true;merk()}
  // op: {n, c, id, d: ganzer Eintrag | null = löschen, u: nur diese Felder}
  const wende=(d,ops)=>{d={...d};for(const o of ops){if(o.u)d[o.id]={...d[o.id],...o.u};else if(o.d)d[o.id]=o.d;else delete d[o.id]}return d};
  async function schreib(c,ops){
@@ -60,10 +60,19 @@
   return lauf=(async()=>{do{nochmal=false;try{await allein(runde);zeig()}catch(x){gesperrt=x.code==='gesperrt'||x.code==='nurlesen';zeig(x.code);break}finally{melde()}}while(nochmal)})().finally(()=>{lauf=null})}
 
  const sicht=c=>nur&&!FORM.includes(c)?{}:wende(stand?.[c]?.d,post().filter(o=>o.c===c));
- function melde(){if(!stand)return;for(const a of[...abos]){const d=sicht(a.c),x=a.id?d[a.id]??null:d,j=JSON.stringify(x);if(j===a.j)continue;a.j=j;
+ // Admin: Tankungen anderer Geräte melden, bis die Meldung angetippt wird. Beim ersten Mal gilt alles Vorhandene als gesehen.
+ const fremd=()=>{const g=new Set(lies(LG,[]));return Object.entries(stand?.eintraege?.d||{}).filter(([id])=>!g.has(id)).sort((a,b)=>String(b[1].erfasst||'').localeCompare(String(a[1].erfasst||'')))};
+ const gesehen=()=>{try{leg(LG,[...new Set([...Object.keys(stand?.eintraege?.d||{}),...post().filter(o=>o.c==='eintraege').map(o=>o.id)])])}catch{}};
+ function neues(){const k=$('neues');if(nur||!stand){k.hidden=true;return}
+  if(!lies(LG,null)){if(geholt)gesehen();return}
+  const a=fremd(),zahl=x=>Number(x||0).toLocaleString('de-DE',{maximumFractionDigits:2}),z=new Date,heute=z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0');
+  k.hidden=!a.length;$('neues-t').textContent=[...a.slice(0,3).map(([,e])=>(e.name||'Jemand')+': '+zahl(e.liter)+' l'+(e.fahrzeug?', '+e.fahrzeug:'')+' ('+(stand.firmen?.d[e.firma]?.name||'?')+(e.datum!==heute?', '+String(e.datum).split('-').reverse().join('.'):'')+')'),...(a.length>3?['und '+(a.length-3)+' weitere']:[])].join('\n')}
+ function melde(){if(!stand)return;neues();for(const a of[...abos]){const d=sicht(a.c),x=a.id?d[a.id]??null:d,j=JSON.stringify(x);if(j===a.j)continue;a.j=j;
   const m={fromCache:false};a.next(a.id?{data:()=>x??undefined,metadata:m}:{docs:Object.entries(d).map(([id,e])=>({id,data:()=>e})),metadata:m})}}
  const abo=(c,id,next)=>{const a={c,id,next};abos.push(a);setTimeout(melde);return()=>{abos=abos.filter(x=>x!==a)}};
- const tu=async o=>{leg(LP,[...post(),{n:Date.now().toString(36)+Math.random().toString(36).slice(2),...o}]);zeig();setTimeout(melde);abgleich()};
+ const tu=async o=>{
+  if(o.c==='eintraege'&&o.d&&!nur){const g=lies(LG,null);if(g&&!g.includes(o.id))leg(LG,[...g,o.id])}
+  leg(LP,[...post(),{n:Date.now().toString(36)+Math.random().toString(36).slice(2),...o}]);zeig();setTimeout(melde);abgleich()};
  const db={collection:c=>({onSnapshot:next=>abo(c,null,next)}),doc:p=>{const[c,id]=p.split('/');return{onSnapshot:next=>abo(c,id,next),set:d=>tu({c,id,d}),update:u=>tu({c,id,u}),delete:()=>tu({c,id,d:null})}}};
 
  function zeig(code){document.documentElement.toggleAttribute('data-nur',nur);const n=post().length,s=$('sync');
@@ -86,7 +95,7 @@
  const app=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
  const anker=(k,n)=>'#'+(n?'t='+btoa(k).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''):k);
  let an=()=>{};
- async function verbinde({k,nur:n}){await pruefe(k);const um=key&&n!==nur;leg(LK,k);leg(LN,n);key=k;nur=n;gesperrt=false;if(stand)merk();navigator.storage?.persist?.().catch?.(()=>{});
+ async function verbinde({k,nur:n}){await pruefe(k);const um=key&&n!==nur;if(um)localStorage.removeItem(LG);leg(LK,k);leg(LN,n);key=k;nur=n;gesperrt=false;if(stand)merk();navigator.storage?.persist?.().catch?.(()=>{});
   // Im Browser bleibt der Link stehen, damit er mit auf den Home-Bildschirm kommt (das iPhone trennt beide Speicher)
   if(!app())history.replaceState(null,'',anker(k,n));
   if(um)return location.reload();
@@ -100,12 +109,12 @@
    $('v-ok').disabled=true;$('v-st').className='';$('v-st').textContent='Wird geprüft …';
    try{await verbinde(k);maske()}catch(x){const w=$('v-key').value;maske(TEXT[x.code]||TEXT.netz,true);$('v-key').value=w}$('v-ok').disabled=false};
   const teile=async n=>{const url=location.origin+location.pathname+anker(key,n);try{if(navigator.share)await navigator.share({title:'Tankbuch',url});else{await navigator.clipboard.writeText(url);$('v-st').textContent='Link kopiert.'}}catch(x){if(x?.name!=='AbortError')$('v-st').textContent='Das hat nicht geklappt. Bitte noch einmal tippen.'}};
-  $('v-teil').onclick=()=>teile(false);$('v-teil-n').onclick=()=>teile(true);
+  $('neues').onclick=()=>{gesehen();neues()};$('v-teil').onclick=()=>teile(false);$('v-teil-n').onclick=()=>teile(true);
   $('v-weg').onclick=()=>{const n=post().length;if($('v-weg').dataset.ja!=='1'){$('v-weg').dataset.ja='1';$('v-weg').textContent=n?n+' nicht übertragene gehen verloren. Trotzdem trennen?':'Wirklich trennen?';return}
-   for(const k of[LK,LN,LC,LP])localStorage.removeItem(k);history.replaceState(null,'',location.pathname);location.reload()};
+   for(const k of[LK,LN,LC,LP,LG])localStorage.removeItem(k);history.replaceState(null,'',location.pathname);location.reload()};
   addEventListener('online',abgleich);document.addEventListener('visibilitychange',()=>{if(!document.hidden)abgleich()});
   setInterval(()=>{if(!document.hidden)abgleich()},window.EIGEN_TAKT||30000);
-  addEventListener('storage',e=>{if(e.key===LC)stand=lies(LC,stand);if(e.key===LC||e.key===LP)melde()});
+  addEventListener('storage',e=>{if(e.key===LC)stand=lies(LC,stand);if([LC,LP,LG].includes(e.key))melde()});
   // Auf dem Home-Bildschirm trägt das Symbol für immer den alten Link, darum gilt dort der gemerkte Zugang
   const neuerLink=()=>{const h=ausText(location.hash);if(!h||key&&(app()||h.k===key&&h.nur===nur))return false;
    verbinde(h).then(()=>{if($('verb').open)$('verb').close()},x=>{if(!key)maske(TEXT[x.code]||TEXT.netz,true)});return true};

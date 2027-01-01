@@ -11,6 +11,7 @@
 #sync{display:block;width:100%;border:0;border-radius:0;background:#ffd23f;color:#04252b;font-size:15px;min-height:44px}#sync:disabled{cursor:default}#sync:empty{display:none}
 #verb{border:0;border-radius:14px;padding:20px;width:min(440px,calc(100% - 24px));color:var(--ink);background:var(--bg)}#verb::backdrop{background:rgb(0 20 24/.6)}#verb form{display:grid;gap:12px}#verb h2,#verb p,#verb label,#verb .go{margin:0}#v-st:empty{display:none}#v-st.err{color:var(--act);font-weight:600}#verb ol{padding-left:22px;margin:0 0 12px}#verb a{color:inherit}
 [data-nur] nav{display:none}
+#neues{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;max-width:420px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;font-size:15px;font-weight:500;line-height:1.35;padding:10px 14px;border:0;background:var(--petrol);color:#fff;box-shadow:0 4px 18px rgb(0 20 24/.45)}#neues b{grid-column:1}#neues-t{white-space:pre-line;overflow-wrap:anywhere}#neues i{grid-area:1/2/3;align-self:center;font-style:normal;font-weight:600}
 #v-auf{display:block;margin:24px auto 0;border:0;font-weight:500;color:var(--mute);text-decoration:underline}</style>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#04252b);--ink:light-dark(#06282e,#eaf6f7);--mute:light-dark(#48666b,#a3c1c5);--line:light-dark(#c5d6d8,#23505a);--soft:light-dark(#e8f1f2,#0b363e);--petrol:#00515c;--act:light-dark(#c8321a,#ff7a5c);--actink:light-dark(#fff,#2a0800);--pick:light-dark(#00515c,#9fe3ec);--pickink:light-dark(#fff,#04252b)}
@@ -115,6 +116,7 @@ main{padding-bottom:64px!important}
 </main>
 <dialog id="verb" aria-labelledby="v-t"><form id="v-form"><h2 id="v-t">Gerät verbinden</h2><p id="v-st" role="status"></p><button type="button" class="go" id="v-teil-n" hidden>Mitarbeiter-Link teilen</button><button type="button" id="v-teil" hidden>Admin-Link teilen</button><label>Link oder Schlüssel einfügen<input id="v-key" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button id="v-ok">Verbinden</button><details id="v-neu-d"><summary>Neuen Schlüssel machen (nur Betreiber)</summary><ol style="margin-top:8px"><li><a id="v-neu" target="_blank" rel="noopener">Diese Seite bei GitHub öffnen</a></li><li>Bei „Repository access“: „Only select repositories“ und nur „tankbuch-daten“ wählen</li><li>„Generate token“ antippen, kopieren und oben einfügen</li></ol></details><button type="button" id="v-weg" hidden>Dieses Gerät trennen</button><button type="button" id="v-zu" hidden>Schließen</button></form></dialog>
 <dialog id="frage" class="pop" aria-labelledby="frage-t"><h2 id="frage-t"></h2><p id="frage-p"></p><div id="frage-b"></div></dialog>
+<button type="button" id="neues" hidden aria-live="polite"><b>Neu getankt</b><span id="neues-t"></span><i>OK</i></button>
 <dialog id="leer" class="pop" aria-labelledby="leer-t"><h2 id="leer-t">Diesel wird knapp</h2><p>Nur noch <b id="leer-l"></b> im Tank.</p><form method="dialog"><button class="go">OK</button></form></dialog>
 <script>window.EIGEN_SPEICHER="Biogogglgasler/tankbuch-daten"</script><script src="plattform.js"></script>
 <script>
