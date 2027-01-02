@@ -194,7 +194,7 @@ function sums(){
  const ag=new Set(firmen.filter(f=>f.agrar).map(f=>f.id));$('agrarh').textContent='Landwirtschaft im Jahr '+y;
  $('agrar').textContent=fmt(ent.reduce((s,e)=>s+(ag.has(e.firma)&&String(e.datum).startsWith(y)?num(e.liter):0),0))+' l'}
 // drin: war beim Eintragen des Füllstands (cfg.standAm) schon berücksichtigt und zählt deshalb nicht noch einmal
-const summe=a=>a.reduce((s,x)=>s+(x.drin?0:num(x.liter)),0),stand=()=>num(cfg.start)+summe(lief)-summe(ent);
+const summe=a=>a.reduce((s,x)=>s+(x.drin?0:num(x.liter)),0),stand=()=>num(cfg.start)+(eigen.nur()?num(eigen.rest()):summe(lief)-summe(ent)),bekannt=()=>cfg.start!=null&&fresh.size===4&&(!eigen.nur()||eigen.rest()!==null);
 const frage=(t,p,k)=>new Promise(ok=>{const d=$('frage');$('frage-t').textContent=t;$('frage-p').textContent=p;$('frage-b').replaceChildren(...k.map(([n,v],i)=>el('button',{type:'button',textContent:n,className:i?'':'go',onclick(){d.returnValue=v;d.close(v)}})));d.returnValue='';d.onclose=()=>ok(d.returnValue);d.showModal()});
 const liefRow=x=>el('div',{className:'row'},el('b',{textContent:day(x.datum)}),el('span',{className:'num',textContent:fmt(num(x.liter))+' l'}),el('small',{textContent:(x.preis?fmt(num(x.preis),4)+' € je Liter':'Preis fehlt noch')+(x.drin?' · beim Füllstand schon dabei':'')}),el('div',{className:'acts'},el('button',{textContent:x.preis?'Ändern':'Preis eintragen',onclick(){show('tank');liefAendern(x)}}),el('button',{textContent:del===x.id?'Wirklich löschen?':'Löschen',async onclick(){if(del!==x.id){del=x.id;return render()}del=null;if(await write(()=>db.doc('lieferungen/'+x.id).delete())){if(liefEdit===x.id)liefLeer();say('Lieferung gelöscht.')}render()}})));
 function tank(){
@@ -210,10 +210,10 @@ $('s-neu').onclick=()=>{korr=true;tank();$('s-ist').focus()};
 $('a-l').onchange=async()=>{const l=zahl0($('a-l').value);if(!(l>=0)){$('a-l').value=fmt(grenze(),0);say('Bitte das Alarmlimit in Litern als Zahl eintragen.');return scrollTo(0,0)}
  if(l!==grenze()&&await write(()=>db.doc('einstellungen/allgemein').update({alarm:l})))say(l?'Alarm kommt jetzt unter '+fmt(l,0)+' Litern.':'Alarm ist ausgeschaltet.')};
 $('fa').onsubmit=e=>{e.preventDefault();$('a-l').blur()};
-function warnen(){if(eigen.nur()||cfg.start==null||fresh.size<4)return;const l=stand(),k=grenze()>0&&l<grenze();$('stock').classList.toggle('knapp',k);$('leer-l').textContent=fmt(Math.max(l,0),0)+' Liter';
+function warnen(){if(!bekannt())return;const l=stand(),k=grenze()>0&&l<grenze();$('stock').classList.toggle('knapp',k);if(eigen.nur())return;$('leer-l').textContent=fmt(Math.max(l,0),0)+' Liter';
  if(!k){gewarnt=false;if($('leer').open)$('leer').close()}else if(!gewarnt){gewarnt=true;if(!$('leer').open)$('leer').showModal()}}
 function render(){warnen();
- $('stock').replaceChildren(...(!eigen.nur()&&cfg.start!=null&&fresh.size===4?[el('small',{textContent:'Im Tank'}),el('b',{className:'num',textContent:fmt(stand(),0)+' l'})]:[]));
+ $('stock').replaceChildren(...(bekannt()?[el('small',{textContent:'Im Tank'}),el('b',{className:'num',textContent:fmt(stand(),0)+' l'})]:[]));
  if(tab==='tanken'){chips();wann();btn()}else if(tab==='liste')rows();else if(tab==='summe')sums();else tank()}
 
 function reset(){editId=newId=null;for(const i of['liter','fahrzeug','zaehler','datum','name'])$(i).value='';nach=false;firma=ls.get('tb-firma');chips();wann();btn()}
